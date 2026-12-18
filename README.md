@@ -1,4 +1,37 @@
-## HOOMD-blue fork with our ReactiveLJ coordination-attenuated Lennard-Jones potential and analytic, energy-consistent (conservative) CPU/GPU forces.
+## HOOMD-blue with ReactiveLJ and ReactiveAH
+
+This fork provides two conservative coordination-dependent forces in
+`hoomd.md.many_body`. Both run on a single CPU rank or a single NVIDIA GPU.
+ReactiveLJ weakens the attractive part of the shifted Lennard-Jones potential
+with optional Hermite smoothing. ReactiveAH joins the two branches at the
+Lennard-Jones minimum. Both forces include the derivatives of the coordination
+weight in forces and virials.
+
+```python
+import hoomd
+
+force = hoomd.md.many_body.ReactiveAH(
+    nlist=hoomd.md.nlist.Cell(buffer=0.3),
+    reactive_type="sticky",
+    sigma=1.0,
+    epsilon=3.0,
+)
+```
+
+Use `ReactiveLJ` in the same example for the other model. Choose the particle
+type and neighbor-list exclusions to match the simulation. Both classes default
+to a cutoff of 1.5 sigma, a coordination taper from 1.3 to 1.5 sigma, and an
+exponent of 4.
+
+This integration uses [HOOMD-blue 18325241b](https://github.com/glotzerlab/hoomd-blue/commit/18325241b1fa7caa13797b8d441afb4e48d3f6c4)
+after the 7.2.2 release, including [the DPD virial update](https://github.com/glotzerlab/hoomd-blue/pull/2400).
+ReactiveAH was ported from the [Webb group's matched melt comparison](https://github.com/webbtheosim/reactiveLJ/tree/44bd0e7a666a13209986211253f37e327a0c665b/simulation_package/melt/reactive_ah_comparison_20261029)
+([license](LICENSE-ReactiveAH)). The extension is integrated into the MD module.
+
+Follow the [build instructions](BUILDING.rst) with MD enabled. From the build
+directory, run `python -m pytest hoomd/md/pytest/test_reactive.py`. The tests
+cover both reactive forces, shear virials, and DPD interactions across a moving
+Lees-Edwards boundary.
 
 [![HOOMD-blue](sphinx-doc/hoomdblue-logo-horizontal.svg)](https://glotzerlab.engin.umich.edu/hoomd-blue/)
 

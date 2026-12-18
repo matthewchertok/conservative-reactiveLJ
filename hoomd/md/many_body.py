@@ -682,6 +682,8 @@ class ReactiveLJ(Force):
         "{inherited}", inspect.cleandoc(Force._doc_inherited)
     )
 
+    _cpp_class_name = "ReactiveLJForceCompute"
+
     def __init__(
         self,
         nlist,
@@ -762,94 +764,123 @@ class ReactiveLJ(Force):
             smooth_beta,
         )
 
-    def _apply_cpp_parameters(self):
-        if not self._attached:
-            return
-
-        (
-            sigma,
-            epsilon,
-            r_cut,
-            weakening_inner,
-            weakening_outer,
-            weakening_exponent,
-            smooth_elbow,
-            smooth_kappa,
-            smooth_beta,
-        ) = self._effective_parameters()
-        self._cpp_obj.setParameters(
-            sigma,
-            epsilon,
-            r_cut,
-            weakening_inner,
-            weakening_outer,
-            weakening_exponent,
-            smooth_elbow,
-            smooth_kappa,
-            smooth_beta,
-        )
+    def _apply_param_dict(self):
+        # These forces accept a single coupled set of parameters. The constructor
+        # passes them together, and set_params handles subsequent changes.
+        pass
 
     def _setattr_param(self, attr, value):
-        if attr == "nlist":
-            if self._attached:
-                raise RuntimeError("nlist cannot be set after scheduling.")
-            self._param_dict._dict["nlist"] = value
+        if not self._attached:
+            super()._setattr_param(attr, value)
             return
-        if attr == "reactive_type" and self._attached:
-            raise RuntimeError("reactive_type cannot be set after scheduling.")
 
+        if attr in ("nlist", "reactive_type"):
+            raise RuntimeError(f"{attr} cannot be set after scheduling.")
+
+        previous = self._param_dict[attr]
         super()._setattr_param(attr, value)
-
-        if attr != "nlist":
-            self._apply_cpp_parameters()
+        try:
+            self._cpp_obj.set_params(*self._effective_parameters())
+        except Exception:
+            # Some checks depend on multiple parameters and run in C++.
+            self._param_dict[attr] = previous
+            self._cpp_obj.set_params(*self._effective_parameters())
+            raise
 
     def _attach_hook(self):
+        parameters = self._effective_parameters()
         if self.nlist._attached and self.nlist._simulation != self._simulation:
             warnings.warn(
-                f"{self} object is creating a new equivalent neighbor list."
-                f" This is happending since the force is moving to a new "
-                f"simulation. Explicitly set the nlist to hide this warning.",
+                f"{self} is copying a neighbor list attached to another simulation.",
                 RuntimeWarning,
             )
             self.nlist = copy.deepcopy(self.nlist)
 
+        suffix = "" if isinstance(self._simulation.device, hoomd.device.CPU) else "GPU"
+        cpp_cls = getattr(_md, self._cpp_class_name + suffix)
         self.nlist._attach(self._simulation)
+        try:
+            self._cpp_obj = cpp_cls(
+                self._simulation.state._cpp_sys_def,
+                self.nlist._cpp_obj,
+                self.reactive_type,
+                *parameters,
+            )
+        except Exception:
+            self.nlist._detach()
+            raise
 
-        (
+    def _detach_hook(self):
+        self.nlist._detach()
+
+
+class ReactiveAH(ReactiveLJ):
+    r"""Coordination-dependent Ashbaugh-Hatch force.
+
+    The arguments have the same meaning as in `ReactiveLJ`. For each reactive
+    pair, let :math:`u(r) = U_{LJ}(r) - U_{LJ}(r_{cut})`,
+    :math:`r_m = 2^{1/6} \sigma`, and :math:`D = -u(r_m)`. With the same
+    coordination weight :math:`W` as `ReactiveLJ`, the pair energy is
+
+    .. math::
+
+        U(r) = \begin{cases}
+            u(r) + (1-W)D & r \le r_m, \\
+            W u(r) & r_m < r < r_{cut}, \\
+            0 & r \ge r_{cut}.
+        \end{cases}
+
+    The force includes derivatives of the coordination weight. The branches
+    meet at the minimum without a Hermite smoothing window. The cutoff must
+    exceed the minimum and include the full coordination window.
+
+    {inherited}
+    """
+
+    __doc__ = inspect.cleandoc(__doc__).replace(
+        "{inherited}", inspect.cleandoc(Force._doc_inherited)
+    )
+
+    _cpp_class_name = "ReactiveAHForceCompute"
+
+    def __init__(
+        self,
+        nlist,
+        reactive_type,
+        sigma,
+        epsilon,
+        r_cut=None,
+        weakening_inner=None,
+        weakening_outer=None,
+        weakening_exponent=4.0,
+    ):
+        super().__init__(
+            nlist,
+            reactive_type,
             sigma,
             epsilon,
             r_cut,
             weakening_inner,
             weakening_outer,
             weakening_exponent,
-            smooth_elbow,
-            smooth_kappa,
-            smooth_beta,
-        ) = self._effective_parameters()
-
-        if isinstance(self._simulation.device, hoomd.device.CPU):
-            cpp_cls = _md.ReactiveLJForceCompute
-        else:
-            cpp_cls = _md.ReactiveLJForceComputeGPU
-
-        self._cpp_obj = cpp_cls(
-            self._simulation.state._cpp_sys_def,
-            self.nlist._cpp_obj,
-            self.reactive_type,
-            sigma,
-            epsilon,
-            r_cut,
-            weakening_inner,
-            weakening_outer,
-            weakening_exponent,
-            smooth_elbow,
-            smooth_kappa,
-            smooth_beta,
+            smooth_elbow=False,
+            smooth_kappa=0.0,
+            smooth_beta=1.0,
         )
+
+    def _effective_parameters(self):
+        parameters = super()._effective_parameters()
+        sigma, _, r_cut = parameters[:3]
+        if r_cut <= 2 ** (1 / 6) * sigma:
+            raise ValueError("ReactiveAH requires r_cut above the LJ minimum")
+        if self.smooth_elbow or self.smooth_kappa != 0:
+            raise ValueError("ReactiveAH does not use a Hermite smoothing window")
+        return parameters
 
 
 __all__ = [
     "LiuOConnorTersoff",
+    "ReactiveAH",
     "ReactiveLJ",
     "RevCross",
     "SquareDensity",

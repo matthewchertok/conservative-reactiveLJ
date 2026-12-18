@@ -21,6 +21,7 @@ set(_md_sources
     CustomForceCompute.cc
     LiuOConnorTersoffForceCompute.cc
     ReactiveLJForceCompute.cc
+    ReactiveAHForceCompute.cc
     EvaluatorWalls.cc
     export_ReverseNonequilibriumShearFlow.cc
     FIREEnergyMinimizer.cc
@@ -91,6 +92,7 @@ set(_md_headers
     CustomForceCompute.h
     LiuOConnorTersoffForceCompute.h
     ReactiveLJForceCompute.h
+    ReactiveAHForceCompute.h
     EvaluatorBondFENE.h
     EvaluatorBondHarmonic.h
     EvaluatorBondTether.h
@@ -227,7 +229,9 @@ if (ENABLE_GPU)
         LiuOConnorTersoffForceComputeGPU.cc
         LiuOConnorTersoffForceComputeGPU.cu
         ReactiveLJForceComputeGPU.cc
+        ReactiveAHForceComputeGPU.cc
         ReactiveLJForceComputeGPU.cu
+        ReactiveAHForceComputeGPU.cu
         export_ReverseNonequilibriumShearFlowGPU.cc
         CosineSqAngleForceComputeGPU.cc
         CosineSqAngleForceGPU.cu
@@ -308,7 +312,9 @@ if (ENABLE_GPU)
         LiuOConnorTersoffForceComputeGPU.h
         LiuOConnorTersoffForceComputeGPU.cuh
         ReactiveLJForceComputeGPU.h
+        ReactiveAHForceComputeGPU.h
         ReactiveLJForceComputeGPU.cuh
+        ReactiveAHForceComputeGPU.cuh
         CosineSqAngleForceComputeGPU.h
         CosineSqAngleForceGPU.cuh
         FIREEnergyMinimizerGPU.h
