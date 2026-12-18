@@ -39,7 +39,7 @@ mpcd::CollisionMethod::CollisionMethod(std::shared_ptr<SystemDefinition> sysdef,
         m_next_timestep = multiple * m_period + phase;
         }
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
     if (m_exec_conf->isCUDAEnabled())
         {
         m_drawrandvec_tuner.reset(new Autotuner<1>({AutotunerBase::makeBlockSizeRange(m_exec_conf)},
@@ -62,7 +62,7 @@ mpcd::CollisionMethod::CollisionMethod(std::shared_ptr<SystemDefinition> sysdef,
                                                 m_exec_conf,
                                                 "mpcd_rigid_transfer"));
         }
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
     }
 
 void mpcd::CollisionMethod::collide(uint64_t timestep)
@@ -91,13 +91,13 @@ void mpcd::CollisionMethod::collide(uint64_t timestep)
         }
 
     // check the GPU autotuners
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
     if (m_check_rigid_tuners)
         {
         checkRigidAutotuners();
         m_check_rigid_tuners = false;
         }
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
 
     // set random grid shift
     m_cl->drawGridShift(timestep);
@@ -126,7 +126,7 @@ void mpcd::CollisionMethod::collide(uint64_t timestep)
             m_angmom_accum.swap(angmom_accum);
             }
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
         // thermalize rigid bodies and store constituent velocities
         if (m_exec_conf->isCUDAEnabled())
             {
@@ -149,7 +149,7 @@ void mpcd::CollisionMethod::collide(uint64_t timestep)
     // apply collisions to rigid bodies
     if (rigid_body_collision)
         {
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
         if (m_exec_conf->isCUDAEnabled())
             {
             accumulateRigidBodyMomentaGPU(timestep);
@@ -437,8 +437,14 @@ void mpcd::CollisionMethod::beginThermalizeConstituentParticles(uint64_t timeste
             }
 
         const Scalar mass_const = h_velocity.data[idx].w;
-        const unsigned int tag = h_tag.data[idx];
+        // don't thermalize particles with zero mass
+        if (mass_const == Scalar(0))
+            {
+            continue;
+            }
+
         // draw random velocities from normal distribution
+        const unsigned int tag = h_tag.data[idx];
         hoomd::RandomGenerator rng(
             hoomd::Seed(hoomd::RNGIdentifier::CollisionMethod, timestep, seed),
             hoomd::Counter(tag, 1));
@@ -571,6 +577,11 @@ void mpcd::CollisionMethod::finishThermalizeConstituentParticles(uint64_t timest
 
         // get velocities and masses
         Scalar4 vel_constituent = h_velocity.data[idx];
+        if (vel_constituent.w == Scalar(0))
+            {
+            // constituents with zero mass don't get thermalized
+            continue;
+            }
         const Scalar4 thermal_vel_mass = h_alt_vel.data[idx];
         vec3<Scalar> thermal_vel(thermal_vel_mass);
 
@@ -773,7 +784,7 @@ void mpcd::CollisionMethod::transferRigidBodyMomenta(uint64_t timestep)
         }
     }
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 //! Create autotuners
 void mpcd::CollisionMethod::checkRigidAutotuners()
     {
@@ -1044,7 +1055,7 @@ void mpcd::CollisionMethod::transferRigidBodyMomentaGPU(uint64_t timestep)
     m_transfer_tuner->end();
     }
 
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
 
 /*!
  * \param timestep Current timestep

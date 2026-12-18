@@ -1,6 +1,42 @@
 Migrating to the latest version
 ===============================
 
+Migrating to HOOMD-blue 8
+-------------------------
+
+HOOMD-blue 8 now uses CUDA and not HIP for GPU code paths. This change was required to
+support CUDA >=13. Users can configure CUDA build options using CMake. Developers should
+note that preprocessor defines and API calls may need to be updated as in `pull request #2350
+<https://github.com/glotzerlab/hoomd-blue/pull/2350>`_. Users to compile for AMD GPUs using `SCALE
+<https://scale-lang.com>`_. In testing, SCALE performed as well as or better than HIP.
+
+.. important::
+
+    SCALE uses more than 1 thread to schedule the GPU. When using a SCALE build of HOOMD-blue
+    in a job scheduler (such as SLURM), request more than default of 1 cpu per task (e.g.
+    ``--cpus-per-task=4``). If you fail to do this, your simulations will run *very* slowly.
+
+Breaking changes to existing functionalities
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+* `hoomd.md.mesh.bending.Helfrich`
+
+  * The parameters are now set per *particle type* instead of per mesh type. Use
+    ``helfrich.params[particle type] = dict(k=10.0, H0=0)``.
+  * The new optional parameter ``H0`` (default ``0.0``) sets a spontaneous mean curvature.
+    With ``H0 = 0``, the energy is that of the previous version.
+
+Migrating to HOOMD-blue 7
+-------------------------
+
+Breaking changes to existing functionalities
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+* HOOMD-blue 7 samples 3D MC rotation moves from a new distribution. Retune saved or adjust
+  hard-coded values appropriately.
+* HOOMD-blue 7 writes GSD schema 2.0 files. You may need to update any tools that read GSD
+  to their latest version to ensure compatibility.
+
 Migrating to HOOMD-blue 6
 -------------------------
 

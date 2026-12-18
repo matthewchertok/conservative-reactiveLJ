@@ -4,7 +4,7 @@
 #ifndef __LIU_O_CONNOR_TERSOFF_FORCE_COMPUTE_GPU_H__
 #define __LIU_O_CONNOR_TERSOFF_FORCE_COMPUTE_GPU_H__
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 
 #include "LiuOConnorTersoffForceCompute.h"
 #include "LiuOConnorTersoffForceComputeGPU.cuh"
@@ -55,6 +55,6 @@ void export_LiuOConnorTersoffForceComputeGPU(pybind11::module& m);
     } // namespace md
     } // namespace hoomd
 
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
 
 #endif // __LIU_O_CONNOR_TERSOFF_FORCE_COMPUTE_GPU_H__

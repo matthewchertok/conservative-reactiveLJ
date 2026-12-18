@@ -4,9 +4,9 @@
 #ifndef __LIU_O_CONNOR_TERSOFF_FORCE_COMPUTE_GPU_CUH__
 #define __LIU_O_CONNOR_TERSOFF_FORCE_COMPUTE_GPU_CUH__
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 
-#include "hip/hip_runtime.h"
+#include <cuda_runtime.h>
 
 #include "hoomd/HOOMDMath.h"
 #include "hoomd/ParticleData.cuh"
@@ -17,13 +17,8 @@ namespace md
     {
 namespace kernel
     {
-#if defined(__HIP_PLATFORM_NVCC__)
 const int gpu_liu_o_connor_tersoff_max_tpp = 32;
-#elif defined(__HIP_PLATFORM_HCC__) || defined(__HIP_PLATFORM_AMD__)
-const int gpu_liu_o_connor_tersoff_max_tpp = 64;
-#else
-const int gpu_liu_o_connor_tersoff_max_tpp = 32;
-#endif
+
 
 struct liu_o_connor_tersoff_params
     {
@@ -45,7 +40,7 @@ struct liu_o_connor_tersoff_params
     unsigned int sticky_typeid;
     };
 
-hipError_t gpu_liu_o_connor_tersoff_compute_coordination(
+cudaError_t gpu_liu_o_connor_tersoff_compute_coordination(
     const unsigned int N,
     const Scalar4* d_pos,
     const unsigned int* d_n_neigh,
@@ -57,7 +52,7 @@ hipError_t gpu_liu_o_connor_tersoff_compute_coordination(
     unsigned int block_size,
     unsigned int threads_per_particle);
 
-hipError_t gpu_liu_o_connor_tersoff_compute_lambda(
+cudaError_t gpu_liu_o_connor_tersoff_compute_lambda(
     const unsigned int N,
     const Scalar4* d_pos,
     const unsigned int* d_n_neigh,
@@ -70,7 +65,7 @@ hipError_t gpu_liu_o_connor_tersoff_compute_lambda(
     unsigned int block_size,
     unsigned int threads_per_particle);
 
-hipError_t gpu_liu_o_connor_tersoff_compute_forces(
+cudaError_t gpu_liu_o_connor_tersoff_compute_forces(
     const unsigned int N,
     const Scalar4* d_pos,
     const unsigned int* d_n_neigh,
@@ -91,6 +86,6 @@ hipError_t gpu_liu_o_connor_tersoff_compute_forces(
     } // namespace md
     } // namespace hoomd
 
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
 
 #endif // __LIU_O_CONNOR_TERSOFF_FORCE_COMPUTE_GPU_CUH__

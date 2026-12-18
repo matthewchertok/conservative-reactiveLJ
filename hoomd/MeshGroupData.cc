@@ -12,7 +12,7 @@
 
 #include <pybind11/numpy.h>
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 #include "CachedAllocator.h"
 #endif
 
@@ -27,9 +27,9 @@ namespace hoomd
 /*! \param pdata The particle data to associate with
     \param n_group_types Number of bonded group types to initialize
  */
-template<unsigned int group_size, typename Group, const char* name, typename snap>
-MeshGroupData<group_size, Group, name, snap>::MeshGroupData(std::shared_ptr<ParticleData> pdata,
-                                                            unsigned int n_group_types)
+template<unsigned int group_size, typename Group, const char* name>
+MeshGroupData<group_size, Group, name>::MeshGroupData(std::shared_ptr<ParticleData> pdata,
+                                                      unsigned int n_group_types)
     : BondedGroupData<group_size, Group, name, true>(pdata)
     {
     this->m_exec_conf->msg->notice(5)
@@ -63,9 +63,9 @@ MeshGroupData<group_size, Group, name, snap>::MeshGroupData(std::shared_ptr<Part
 /*! \param pdata The particle data to associate with
     \param snapshot Snapshot to initialize from
  */
-template<unsigned int group_size, typename Group, const char* name, typename snap>
-MeshGroupData<group_size, Group, name, snap>::MeshGroupData(std::shared_ptr<ParticleData> pdata,
-                                                            const TriangleData::Snapshot& snapshot)
+template<unsigned int group_size, typename Group, const char* name>
+MeshGroupData<group_size, Group, name>::MeshGroupData(std::shared_ptr<ParticleData> pdata,
+                                                      const TriangleData::Snapshot& snapshot)
     : BondedGroupData<group_size, Group, name, true>(pdata)
     {
     this->m_exec_conf->msg->notice(5) << "Constructing MeshGroupData (" << name << ") " << endl;
@@ -89,8 +89,8 @@ MeshGroupData<group_size, Group, name, snap>::MeshGroupData(std::shared_ptr<Part
     }
 
 //! Destructor
-template<unsigned int group_size, typename Group, const char* name, typename snap>
-MeshGroupData<group_size, Group, name, snap>::~MeshGroupData()
+template<unsigned int group_size, typename Group, const char* name>
+MeshGroupData<group_size, Group, name>::~MeshGroupData()
     {
     this->m_pdata->getParticleSortSignal()
         .template disconnect<BondedGroupData<group_size, Group, name, true>,
@@ -104,8 +104,8 @@ MeshGroupData<group_size, Group, name, snap>::~MeshGroupData()
     }
 
 //! Initialize from a snapshot
-template<unsigned int group_size, typename Group, const char* name, typename snap>
-void MeshGroupData<group_size, Group, name, snap>::initializeFromTriangleSnapshot(
+template<unsigned int group_size, typename Group, const char* name>
+void MeshGroupData<group_size, Group, name>::initializeFromTriangleSnapshot(
     const TriangleData::Snapshot& snapshot)
     {
     // check that all fields in the snapshot have correct length
@@ -127,6 +127,7 @@ void MeshGroupData<group_size, Group, name, snap>::initializeFromTriangleSnapsho
     for (unsigned group_idx = 0; group_idx < snapshot.groups.size(); group_idx++)
         {
         std::vector<unsigned int> triag_tag(3);
+        std::vector<bool> switched(3);
         std::vector<typename BondedGroupData<group_size, Group, name, true>::members_t> bonds(3);
         triag_tag[0] = snapshot.groups[group_idx].tag[0];
         triag_tag[1] = snapshot.groups[group_idx].tag[1];
@@ -156,7 +157,11 @@ void MeshGroupData<group_size, Group, name, snap>::initializeFromTriangleSnapsho
 
                 bonds[j].tag[0] = bonds1;
                 bonds[j].tag[1] = bonds0;
+
+                switched[j] = true;
                 }
+            else
+                switched[j] = false;
             }
 
         // Remove any duplicate bonds.
@@ -168,11 +173,15 @@ void MeshGroupData<group_size, Group, name, snap>::initializeFromTriangleSnapsho
                     && bonds[j].tag[1] == all_helper[i].tag[1])
                     {
                     unsigned int find_idx = all_helper[i].tag[2];
-                    all_groups[find_idx].tag[3] = bonds[j].tag[2];
+                    if (switched[j])
+                        all_groups[find_idx].tag[3] = bonds[j].tag[2];
+                    else
+                        all_groups[find_idx].tag[2] = bonds[j].tag[2];
 
                     all_helper.erase(all_helper.begin() + i);
                     i -= 1;
                     bonds.erase(bonds.begin() + j);
+                    switched.erase(switched.begin() + j);
                     break;
                     }
                 }
@@ -229,8 +238,8 @@ void MeshGroupData<group_size, Group, name, snap>::initializeFromTriangleSnapsho
         }
     }
 
-template<unsigned int group_size, typename Group, const char* name, typename snap>
-unsigned int MeshGroupData<group_size, Group, name, snap>::addBondedGroup(Group g)
+template<unsigned int group_size, typename Group, const char* name>
+unsigned int MeshGroupData<group_size, Group, name>::addBondedGroup(Group g)
     {
     this->removeAllGhostGroups();
 
@@ -362,9 +371,9 @@ unsigned int MeshGroupData<group_size, Group, name, snap>::addBondedGroup(Group 
  *
  *  Data in the snapshot is in tag order, where non-existent tags are skipped
  */
-template<unsigned int group_size, typename Group, const char* name, typename snap>
+template<unsigned int group_size, typename Group, const char* name>
 std::map<unsigned int, unsigned int>
-MeshGroupData<group_size, Group, name, snap>::takeSnapshot(snap& snapshot) const
+MeshGroupData<group_size, Group, name>::takeSnapshotBond(BondData::Snapshot& snapshot) const
     {
     // map to lookup snapshot index by tag
     std::map<unsigned int, unsigned int> index;
@@ -527,7 +536,7 @@ void export_MeshGroupData(pybind11::module& m,
         .def(
             pybind11::init<std::shared_ptr<ParticleData>, const typename TriangleData::Snapshot&>())
         .def("initializeFromTriangleSnapshot", &T::initializeFromTriangleSnapshot)
-        .def("takeSnapshot", &T::takeSnapshot)
+        .def("takeSnapshotBond", &T::takeSnapshotBond)
         .def("getN", &T::getN)
         .def("getNGlobal", &T::getNGlobal)
         .def("getNTypes", &T::getNTypes)
@@ -544,7 +553,7 @@ void export_MeshGroupData(pybind11::module& m,
 
     } // end namespace detail
 
-template class PYBIND11_EXPORT MeshGroupData<4, MeshBond, name_meshbond_data, BondData::Snapshot>;
+template class PYBIND11_EXPORT MeshGroupData<4, MeshBond, name_meshbond_data>;
 
 namespace detail
     {

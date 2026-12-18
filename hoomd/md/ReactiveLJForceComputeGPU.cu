@@ -1,7 +1,7 @@
 // Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 
 #include "ReactiveLJForceComputeGPU.cuh"
 
@@ -27,14 +27,14 @@ namespace kernel
     {
 namespace
     {
-hipError_t getCachedMaxThreadsPerBlock(const void* kernel_ptr,
+cudaError_t getCachedMaxThreadsPerBlock(const void* kernel_ptr,
                                        std::unordered_map<int, unsigned int>& cache,
                                        std::mutex& cache_mutex,
                                        unsigned int& max_threads_per_block)
     {
     int device = -1;
-    hipError_t err = hipGetDevice(&device);
-    if (err != hipSuccess)
+    cudaError_t err = cudaGetDevice(&device);
+    if (err != cudaSuccess)
         {
         return err;
         }
@@ -45,13 +45,13 @@ hipError_t getCachedMaxThreadsPerBlock(const void* kernel_ptr,
     if (it != cache.end())
         {
         max_threads_per_block = it->second;
-        return hipSuccess;
+        return cudaSuccess;
         }
     }
 
-    hipFuncAttributes attr;
-    err = hipFuncGetAttributes(&attr, kernel_ptr);
-    if (err != hipSuccess)
+    cudaFuncAttributes attr;
+    err = cudaFuncGetAttributes(&attr, kernel_ptr);
+    if (err != cudaSuccess)
         {
         return err;
         }
@@ -63,7 +63,7 @@ hipError_t getCachedMaxThreadsPerBlock(const void* kernel_ptr,
     cache.emplace(device, max_threads_per_block);
     }
 
-    return hipSuccess;
+    return cudaSuccess;
     }
     } // end namespace
 
@@ -89,24 +89,10 @@ DEVICE inline double atomicAddScalar(double* address, double val)
     }
 #endif
 #else
-#ifdef __HIP_PLATFORM_HCC__
-DEVICE inline float atomicAddScalar(float* address, float val)
-    {
-    unsigned int* address_as_uint = (unsigned int*)address;
-    unsigned int old = *address_as_uint, assumed;
-    do
-        {
-        assumed = old;
-        old = atomicCAS(address_as_uint, assumed, __float_as_uint(val + __uint_as_float(assumed)));
-        } while (assumed != old);
-    return __uint_as_float(old);
-    }
-#else
 DEVICE inline float atomicAddScalar(float* address, float val)
     {
     return atomicAdd(address, val);
     }
-#endif
 #endif
 
 // Smoothly project raw excess coordination onto max(raw, 0). The gate term is
@@ -821,7 +807,7 @@ __global__ void gpu_reactivelj_compute_forces_kernel(const unsigned int N,
         }
     }
 
-hipError_t gpu_reactivelj_get_coordination_max_block_size(unsigned int& max_block_size)
+cudaError_t gpu_reactivelj_get_coordination_max_block_size(unsigned int& max_block_size)
     {
     static std::mutex cache_mutex;
     static std::unordered_map<int, unsigned int> max_threads_cache;
@@ -831,7 +817,7 @@ hipError_t gpu_reactivelj_get_coordination_max_block_size(unsigned int& max_bloc
                                        max_block_size);
     }
 
-hipError_t gpu_reactivelj_get_lambda_max_block_size(unsigned int& max_block_size)
+cudaError_t gpu_reactivelj_get_lambda_max_block_size(unsigned int& max_block_size)
     {
     static std::mutex cache_mutex;
     static std::unordered_map<int, unsigned int> max_threads_cache;
@@ -852,7 +838,7 @@ unsigned int getRunBlockSize(unsigned int block_size,
     return run_block_size;
     }
 
-template<int tpp> hipError_t getCoordinationMaxBlockSize(unsigned int& max_block_size)
+template<int tpp> cudaError_t getCoordinationMaxBlockSize(unsigned int& max_block_size)
     {
     static std::mutex cache_mutex;
     static std::unordered_map<int, unsigned int> max_threads_cache;
@@ -862,7 +848,7 @@ template<int tpp> hipError_t getCoordinationMaxBlockSize(unsigned int& max_block
                                        max_block_size);
     }
 
-template<int tpp> hipError_t getLambdaMaxBlockSize(unsigned int& max_block_size)
+template<int tpp> cudaError_t getLambdaMaxBlockSize(unsigned int& max_block_size)
     {
     static std::mutex cache_mutex;
     static std::unordered_map<int, unsigned int> max_threads_cache;
@@ -873,7 +859,7 @@ template<int tpp> hipError_t getLambdaMaxBlockSize(unsigned int& max_block_size)
     }
 
 template<bool compute_virial, int tpp>
-hipError_t getForceMaxBlockSize(unsigned int& max_block_size)
+cudaError_t getForceMaxBlockSize(unsigned int& max_block_size)
     {
     static std::mutex cache_mutex;
     static std::unordered_map<int, unsigned int> max_threads_cache;
@@ -884,7 +870,7 @@ hipError_t getForceMaxBlockSize(unsigned int& max_block_size)
         max_block_size);
     }
 
-hipError_t gpu_reactivelj_get_force_variant_max_block_size(bool compute_virial,
+cudaError_t gpu_reactivelj_get_force_variant_max_block_size(bool compute_virial,
                                                            unsigned int& max_block_size)
     {
     if (compute_virial)
@@ -896,33 +882,33 @@ hipError_t gpu_reactivelj_get_force_variant_max_block_size(bool compute_virial,
     }
     } // end namespace
 
-hipError_t gpu_reactivelj_get_force_max_block_size(unsigned int& max_block_size)
+cudaError_t gpu_reactivelj_get_force_max_block_size(unsigned int& max_block_size)
     {
     unsigned int max_block_size_with_virial = 0;
-    hipError_t err
+    cudaError_t err
         = gpu_reactivelj_get_force_variant_max_block_size(true, max_block_size_with_virial);
-    if (err != hipSuccess)
+    if (err != cudaSuccess)
         {
         return err;
         }
 
     unsigned int max_block_size_without_virial = 0;
     err = gpu_reactivelj_get_force_variant_max_block_size(false, max_block_size_without_virial);
-    if (err != hipSuccess)
+    if (err != cudaSuccess)
         {
         return err;
         }
 
     // Use the stricter limit so one autotuner range is valid for both variants.
     max_block_size = std::min(max_block_size_with_virial, max_block_size_without_virial);
-    return hipSuccess;
+    return cudaSuccess;
     }
 
 namespace
     {
 template<int tpp> struct CoordinationLauncher
     {
-    static hipError_t launch(const unsigned int N,
+    static cudaError_t launch(const unsigned int N,
                              const Scalar4* d_pos,
                              const unsigned int* d_n_neigh,
                              const unsigned int* d_nlist,
@@ -937,8 +923,8 @@ template<int tpp> struct CoordinationLauncher
         if (threads_per_particle == tpp)
             {
             unsigned int max_threads_per_block = 0;
-            hipError_t cache_err = getCoordinationMaxBlockSize<tpp>(max_threads_per_block);
-            if (cache_err != hipSuccess)
+            cudaError_t cache_err = getCoordinationMaxBlockSize<tpp>(max_threads_per_block);
+            if (cache_err != cudaSuccess)
                 {
                 return cache_err;
                 }
@@ -946,27 +932,23 @@ template<int tpp> struct CoordinationLauncher
                 = getRunBlockSize(block_size, max_threads_per_block, tpp);
             if (run_block_size == 0)
                 {
-                return hipErrorInvalidConfiguration;
+                return cudaErrorInvalidConfiguration;
                 }
 
             const unsigned int particles_per_block = run_block_size / tpp;
             dim3 grid((N + particles_per_block - 1) / particles_per_block, 1, 1);
             dim3 threads(run_block_size, 1, 1);
-            hipLaunchKernelGGL((gpu_reactivelj_compute_coordination_kernel<tpp>),
-                               grid,
-                               threads,
-                               0,
-                               0,
-                               N,
-                               d_pos,
-                               d_n_neigh,
-                               d_nlist,
-                               d_head_list,
-                               d_coord,
-                               reactive_typeid,
-                               box,
-                               params);
-            return hipGetLastError();
+            gpu_reactivelj_compute_coordination_kernel<tpp><<<grid, threads>>>(
+                N,
+                d_pos,
+                d_n_neigh,
+                d_nlist,
+                d_head_list,
+                d_coord,
+                reactive_typeid,
+                box,
+                params);
+            return cudaGetLastError();
             }
         return CoordinationLauncher<tpp / 2>::launch(N,
                                                      d_pos,
@@ -984,7 +966,7 @@ template<int tpp> struct CoordinationLauncher
 
 template<> struct CoordinationLauncher<0>
     {
-    static hipError_t launch(const unsigned int,
+    static cudaError_t launch(const unsigned int,
                              const Scalar4*,
                              const unsigned int*,
                              const unsigned int*,
@@ -996,13 +978,13 @@ template<> struct CoordinationLauncher<0>
                              unsigned int,
                              unsigned int)
         {
-        return hipErrorInvalidConfiguration;
+        return cudaErrorInvalidConfiguration;
         }
     };
 
 template<int tpp> struct LambdaLauncher
     {
-    static hipError_t launch(const unsigned int N,
+    static cudaError_t launch(const unsigned int N,
                              const Scalar4* d_pos,
                              const unsigned int* d_n_neigh,
                              const unsigned int* d_nlist,
@@ -1018,8 +1000,8 @@ template<int tpp> struct LambdaLauncher
         if (threads_per_particle == tpp)
             {
             unsigned int max_threads_per_block = 0;
-            hipError_t cache_err = getLambdaMaxBlockSize<tpp>(max_threads_per_block);
-            if (cache_err != hipSuccess)
+            cudaError_t cache_err = getLambdaMaxBlockSize<tpp>(max_threads_per_block);
+            if (cache_err != cudaSuccess)
                 {
                 return cache_err;
                 }
@@ -1027,28 +1009,24 @@ template<int tpp> struct LambdaLauncher
                 = getRunBlockSize(block_size, max_threads_per_block, tpp);
             if (run_block_size == 0)
                 {
-                return hipErrorInvalidConfiguration;
+                return cudaErrorInvalidConfiguration;
                 }
 
             const unsigned int particles_per_block = run_block_size / tpp;
             dim3 grid((N + particles_per_block - 1) / particles_per_block, 1, 1);
             dim3 threads(run_block_size, 1, 1);
-            hipLaunchKernelGGL((gpu_reactivelj_compute_lambda_kernel<tpp>),
-                               grid,
-                               threads,
-                               0,
-                               0,
-                               N,
-                               d_pos,
-                               d_n_neigh,
-                               d_nlist,
-                               d_head_list,
-                               d_coord,
-                               d_lambda,
-                               reactive_typeid,
-                               box,
-                               params);
-            return hipGetLastError();
+            gpu_reactivelj_compute_lambda_kernel<tpp><<<grid, threads>>>(
+                N,
+                d_pos,
+                d_n_neigh,
+                d_nlist,
+                d_head_list,
+                d_coord,
+                d_lambda,
+                reactive_typeid,
+                box,
+                params);
+            return cudaGetLastError();
             }
         return LambdaLauncher<tpp / 2>::launch(N,
                                                d_pos,
@@ -1067,7 +1045,7 @@ template<int tpp> struct LambdaLauncher
 
 template<> struct LambdaLauncher<0>
     {
-    static hipError_t launch(const unsigned int,
+    static cudaError_t launch(const unsigned int,
                              const Scalar4*,
                              const unsigned int*,
                              const unsigned int*,
@@ -1080,13 +1058,13 @@ template<> struct LambdaLauncher<0>
                              unsigned int,
                              unsigned int)
         {
-        return hipErrorInvalidConfiguration;
+        return cudaErrorInvalidConfiguration;
         }
     };
 
 template<bool compute_virial, int tpp> struct ForceLauncher
     {
-    static hipError_t launch(const unsigned int N,
+    static cudaError_t launch(const unsigned int N,
                              const Scalar4* d_pos,
                              const unsigned int* d_n_neigh,
                              const unsigned int* d_nlist,
@@ -1105,8 +1083,8 @@ template<bool compute_virial, int tpp> struct ForceLauncher
         if (threads_per_particle == tpp)
             {
             unsigned int max_threads_per_block = 0;
-            hipError_t cache_err = getForceMaxBlockSize<compute_virial, tpp>(max_threads_per_block);
-            if (cache_err != hipSuccess)
+            cudaError_t cache_err = getForceMaxBlockSize<compute_virial, tpp>(max_threads_per_block);
+            if (cache_err != cudaSuccess)
                 {
                 return cache_err;
                 }
@@ -1114,31 +1092,27 @@ template<bool compute_virial, int tpp> struct ForceLauncher
                 = getRunBlockSize(block_size, max_threads_per_block, tpp);
             if (run_block_size == 0)
                 {
-                return hipErrorInvalidConfiguration;
+                return cudaErrorInvalidConfiguration;
                 }
 
             const unsigned int particles_per_block = run_block_size / tpp;
             dim3 grid((N + particles_per_block - 1) / particles_per_block, 1, 1);
             dim3 threads(run_block_size, 1, 1);
-            hipLaunchKernelGGL((gpu_reactivelj_compute_forces_kernel<compute_virial, tpp>),
-                               grid,
-                               threads,
-                               0,
-                               0,
-                               N,
-                               d_pos,
-                               d_n_neigh,
-                               d_nlist,
-                               d_head_list,
-                               d_coord,
-                               d_lambda,
-                               d_force,
-                               d_virial,
-                               virial_pitch,
-                               reactive_typeid,
-                               box,
-                               params);
-            return hipGetLastError();
+            gpu_reactivelj_compute_forces_kernel<compute_virial, tpp><<<grid, threads>>>(
+                N,
+                d_pos,
+                d_n_neigh,
+                d_nlist,
+                d_head_list,
+                d_coord,
+                d_lambda,
+                d_force,
+                d_virial,
+                virial_pitch,
+                reactive_typeid,
+                box,
+                params);
+            return cudaGetLastError();
             }
         return ForceLauncher<compute_virial, tpp / 2>::launch(N,
                                                               d_pos,
@@ -1160,7 +1134,7 @@ template<bool compute_virial, int tpp> struct ForceLauncher
 
 template<bool compute_virial> struct ForceLauncher<compute_virial, 0>
     {
-    static hipError_t launch(const unsigned int,
+    static cudaError_t launch(const unsigned int,
                              const Scalar4*,
                              const unsigned int*,
                              const unsigned int*,
@@ -1176,12 +1150,12 @@ template<bool compute_virial> struct ForceLauncher<compute_virial, 0>
                              unsigned int,
                              unsigned int)
         {
-        return hipErrorInvalidConfiguration;
+        return cudaErrorInvalidConfiguration;
         }
     };
     } // namespace
 
-hipError_t gpu_reactivelj_compute_coordination(const unsigned int N,
+cudaError_t gpu_reactivelj_compute_coordination(const unsigned int N,
                                                const Scalar4* d_pos,
                                                const unsigned int* d_n_neigh,
                                                const unsigned int* d_nlist,
@@ -1206,7 +1180,7 @@ hipError_t gpu_reactivelj_compute_coordination(const unsigned int N,
                                                                 threads_per_particle);
     }
 
-hipError_t gpu_reactivelj_compute_lambda(const unsigned int N,
+cudaError_t gpu_reactivelj_compute_lambda(const unsigned int N,
                                          const Scalar4* d_pos,
                                          const unsigned int* d_n_neigh,
                                          const unsigned int* d_nlist,
@@ -1233,7 +1207,7 @@ hipError_t gpu_reactivelj_compute_lambda(const unsigned int N,
                                                           threads_per_particle);
     }
 
-hipError_t gpu_reactivelj_compute_forces(const unsigned int N,
+cudaError_t gpu_reactivelj_compute_forces(const unsigned int N,
                                          const Scalar4* d_pos,
                                          const unsigned int* d_n_neigh,
                                          const unsigned int* d_nlist,
@@ -1291,4 +1265,4 @@ hipError_t gpu_reactivelj_compute_forces(const unsigned int N,
     } // namespace md
     } // namespace hoomd
 
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU

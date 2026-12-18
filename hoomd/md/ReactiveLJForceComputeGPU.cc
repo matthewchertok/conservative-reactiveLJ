@@ -1,7 +1,7 @@
 // Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 
 #include "ReactiveLJForceComputeGPU.h"
 
@@ -146,7 +146,7 @@ void ReactiveLJForceComputeGPU::computeForces(uint64_t timestep)
     // Pass 1: compute per-particle coordination numbers.
     m_tuner_coord->begin();
     const auto coord_params = m_tuner_coord->getParam();
-    hipError_t err = kernel::gpu_reactivelj_compute_coordination(N,
+    cudaError_t err = kernel::gpu_reactivelj_compute_coordination(N,
                                                                  d_pos.data,
                                                                  d_n_neigh.data,
                                                                  d_nlist.data,
@@ -157,11 +157,11 @@ void ReactiveLJForceComputeGPU::computeForces(uint64_t timestep)
                                                                  params,
                                                                  coord_params[0],
                                                                  coord_params[1]);
-    if (err != hipSuccess)
+    if (err != cudaSuccess)
         {
         throw std::runtime_error(std::string("ReactiveLJForceComputeGPU coordination kernel "
                                              "launch failed: ")
-                                 + hipGetErrorString(err));
+                                 + cudaGetErrorString(err));
         }
     if (m_exec_conf->isCUDAErrorCheckingEnabled())
         {
@@ -184,11 +184,11 @@ void ReactiveLJForceComputeGPU::computeForces(uint64_t timestep)
                                                 params,
                                                 lambda_params[0],
                                                 lambda_params[1]);
-    if (err != hipSuccess)
+    if (err != cudaSuccess)
         {
         throw std::runtime_error(std::string("ReactiveLJForceComputeGPU lambda kernel launch "
                                              "failed: ")
-                                 + hipGetErrorString(err));
+                                 + cudaGetErrorString(err));
         }
     if (m_exec_conf->isCUDAErrorCheckingEnabled())
         {
@@ -215,11 +215,11 @@ void ReactiveLJForceComputeGPU::computeForces(uint64_t timestep)
                                                 compute_virial,
                                                 force_params[0],
                                                 force_params[1]);
-    if (err != hipSuccess)
+    if (err != cudaSuccess)
         {
         throw std::runtime_error(std::string("ReactiveLJForceComputeGPU force kernel launch "
                                              "failed: ")
-                                 + hipGetErrorString(err));
+                                 + cudaGetErrorString(err));
         }
     if (m_exec_conf->isCUDAErrorCheckingEnabled())
         {
@@ -266,4 +266,4 @@ void export_ReactiveLJForceComputeGPU(pybind11::module& m)
     } // namespace md
     } // namespace hoomd
 
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU

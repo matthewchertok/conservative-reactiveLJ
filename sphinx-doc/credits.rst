@@ -55,6 +55,7 @@ The following people have contributed to HOOMD-blue:
 * Igor Morozov, Joint Institute for High Temperatures of RAS
 * Isaac Bruss, University of Michigan
 * Jakin B. Delony, University of South Florida
+* Jon Aronoff, University of Utah
 * James Antonaglia, University of Michigan
 * James Proctor, University of Michigan
 * James W. Swan, Massachusetts Institute of Technology
@@ -81,6 +82,7 @@ The following people have contributed to HOOMD-blue:
 * Lin Yang, Iowa State University
 * Ludwig Schneider, Georg-August University Goettingen
 * Luis Y. Rivera-Rivera, University of Michigan
+* Luis Adrian Padilla Salas
 * Malcolm Ramsay
 * Marco Klement, Friedrich-Alexander-Universität Erlangen-Nürnberg (FAU)
 * Martin Girard, Max-Planck-Institut für Polymerforschung
@@ -94,6 +96,7 @@ The following people have contributed to HOOMD-blue:
 * Nathan Horst
 * Nipuli Gunaratne, University of Michigan
 * Nicholas Cal Craven, Vanderbilt University
+* Osemwengie Oluwadare Obaseki, University of Houston
 * Pablo Zubieta, PME, The University of Chicago
 * Patrick Lawton, University of Michigan
 * Paul Dodd, University of Michigan
@@ -103,6 +106,7 @@ The following people have contributed to HOOMD-blue:
 * Peter Schwendeman, University of Michigan
 * Philipp Mertmann, Ruhr University Bochum
 * Philipp Schönhöfer, University of Michigan
+* Po-An Lin, Duke University
 * Praharsh Suryadevara, New York University
 * Rastko Sknepnek, Northwestern
 * Raymond Asare, University of Michigan

@@ -4,7 +4,7 @@
 #ifndef __REACTIVE_LJ_FORCE_COMPUTE_GPU_H__
 #define __REACTIVE_LJ_FORCE_COMPUTE_GPU_H__
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 
 #include "ReactiveLJForceCompute.h"
 #include "ReactiveLJForceComputeGPU.cuh"
@@ -56,6 +56,6 @@ void export_ReactiveLJForceComputeGPU(pybind11::module& m);
     } // namespace md
     } // namespace hoomd
 
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
 
 #endif // __REACTIVE_LJ_FORCE_COMPUTE_GPU_H__

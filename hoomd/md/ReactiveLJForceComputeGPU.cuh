@@ -4,9 +4,9 @@
 #ifndef __REACTIVE_LJ_FORCE_COMPUTE_GPU_CUH__
 #define __REACTIVE_LJ_FORCE_COMPUTE_GPU_CUH__
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 
-#include "hip/hip_runtime.h"
+#include <cuda_runtime.h>
 
 #include "hoomd/HOOMDMath.h"
 #include "hoomd/ParticleData.cuh"
@@ -17,13 +17,8 @@ namespace md
     {
 namespace kernel
     {
-#if defined(__HIP_PLATFORM_NVCC__)
 const int gpu_reactivelj_max_tpp = 32;
-#elif defined(__HIP_PLATFORM_HCC__) || defined(__HIP_PLATFORM_AMD__)
-const int gpu_reactivelj_max_tpp = 64;
-#else
-const int gpu_reactivelj_max_tpp = 32;
-#endif
+
 
 
 struct reactive_lj_params
@@ -59,16 +54,16 @@ struct reactive_lj_params
     };
 
 //! Query max block size for the coordination kernel on the active device.
-hipError_t gpu_reactivelj_get_coordination_max_block_size(unsigned int& max_block_size);
+cudaError_t gpu_reactivelj_get_coordination_max_block_size(unsigned int& max_block_size);
 
 //! Query max block size for the lambda kernel on the active device.
-hipError_t gpu_reactivelj_get_lambda_max_block_size(unsigned int& max_block_size);
+cudaError_t gpu_reactivelj_get_lambda_max_block_size(unsigned int& max_block_size);
 
 //! Query max block size for the force kernel on the active device.
-hipError_t gpu_reactivelj_get_force_max_block_size(unsigned int& max_block_size);
+cudaError_t gpu_reactivelj_get_force_max_block_size(unsigned int& max_block_size);
 
 // Pass 1: coordination accumulation for reactive particles.
-hipError_t gpu_reactivelj_compute_coordination(const unsigned int N,
+cudaError_t gpu_reactivelj_compute_coordination(const unsigned int N,
                                                const Scalar4* d_pos,
                                                const unsigned int* d_n_neigh,
                                                const unsigned int* d_nlist,
@@ -81,7 +76,7 @@ hipError_t gpu_reactivelj_compute_coordination(const unsigned int N,
                                                unsigned int threads_per_particle);
 
 // Pass 2: lambda accumulation with pair-once endpoint updates.
-hipError_t gpu_reactivelj_compute_lambda(const unsigned int N,
+cudaError_t gpu_reactivelj_compute_lambda(const unsigned int N,
                                          const Scalar4* d_pos,
                                          const unsigned int* d_n_neigh,
                                          const unsigned int* d_nlist,
@@ -95,7 +90,7 @@ hipError_t gpu_reactivelj_compute_lambda(const unsigned int N,
                                          unsigned int threads_per_particle);
 
 // Pass 3: pair + coordination force evaluation, with optional virial.
-hipError_t gpu_reactivelj_compute_forces(const unsigned int N,
+cudaError_t gpu_reactivelj_compute_forces(const unsigned int N,
                                          const Scalar4* d_pos,
                                          const unsigned int* d_n_neigh,
                                          const unsigned int* d_nlist,
@@ -116,6 +111,6 @@ hipError_t gpu_reactivelj_compute_forces(const unsigned int N,
     } // namespace md
     } // namespace hoomd
 
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
 
 #endif // __REACTIVE_LJ_FORCE_COMPUTE_GPU_CUH__
